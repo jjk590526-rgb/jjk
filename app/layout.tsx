@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" data-theme="light">
+    <html lang="ko" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );
