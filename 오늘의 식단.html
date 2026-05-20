@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오늘의 식단</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100vh;
+    background: #efe3cd;
+    font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+  }
+  body {
+    display: grid;
+    place-items: center;
+    padding: 32px 16px;
+  }
+  #root { width: 100%; display: grid; place-items: center; }
+
+  .scene-fade { animation: sceneFade .35s ease-out both; }
+  @keyframes sceneFade {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: none; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Tweaks panel ── */
+  .twk-panel {
+    position: fixed; right: 16px; bottom: 16px; z-index: 2147483646;
+    width: 280px; max-height: calc(100vh - 32px);
+    display: flex; flex-direction: column;
+    background: rgba(250,249,247,.82); color: #29261b;
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: .5px solid rgba(255,255,255,.6); border-radius: 14px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 12px 40px rgba(0,0,0,.18);
+    font: 11.5px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+  .twk-hd {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 8px 10px 14px; cursor: move; user-select: none;
+  }
+  .twk-hd b { font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+  .twk-x {
+    appearance: none; border: 0; background: transparent;
+    color: rgba(41,38,27,.55); width: 22px; height: 22px;
+    border-radius: 6px; cursor: default; font-size: 13px; line-height: 1;
+  }
+  .twk-x:hover { background: rgba(0,0,0,.06); color: #29261b; }
+  .twk-body {
+    padding: 2px 14px 14px; display: flex; flex-direction: column; gap: 10px;
+    overflow-y: auto; overflow-x: hidden; min-height: 0;
+  }
+  .twk-row { display: flex; flex-direction: column; gap: 5px; }
+  .twk-row-h { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+  .twk-lbl { display: flex; justify-content: space-between; align-items: baseline; color: rgba(41,38,27,.72); }
+  .twk-lbl > span:first-child { font-weight: 500; }
+  .twk-sect {
+    font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+    color: rgba(41,38,27,.45); padding: 10px 0 0;
+  }
+  .twk-sect:first-child { padding-top: 0; }
+  .twk-seg {
+    position: relative; display: flex; padding: 2px; border-radius: 8px;
+    background: rgba(0,0,0,.06); user-select: none;
+  }
+  .twk-seg-thumb {
+    position: absolute; top: 2px; bottom: 2px; border-radius: 6px;
+    background: rgba(255,255,255,.9); box-shadow: 0 1px 2px rgba(0,0,0,.12);
+    transition: left .15s cubic-bezier(.3,.7,.4,1), width .15s;
+  }
+  .twk-seg button {
+    appearance: none; position: relative; z-index: 1; flex: 1; border: 0;
+    background: transparent; color: inherit; font: inherit; font-weight: 500;
+    min-height: 22px; border-radius: 6px; cursor: default; padding: 4px 6px;
+    line-height: 1.2; overflow-wrap: anywhere;
+  }
+  .twk-toggle {
+    position: relative; width: 32px; height: 18px; border: 0; border-radius: 999px;
+    background: rgba(0,0,0,.15); transition: background .15s; cursor: default; padding: 0;
+  }
+  .twk-toggle[data-on="1"] { background: #34c759; }
+  .twk-toggle i {
+    position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25);
+    transition: transform .15s;
+  }
+  .twk-toggle[data-on="1"] i { transform: translateX(14px); }
+  .twk-btn {
+    appearance: none; height: 26px; padding: 0 12px; border: 0; border-radius: 7px;
+    background: rgba(0,0,0,.78); color: #fff; font: inherit; font-weight: 500; cursor: default;
+  }
+  .twk-btn:hover { background: rgba(0,0,0,.88); }
+  .twk-chips { display: flex; gap: 6px; }
+  .twk-chip {
+    position: relative; appearance: none; flex: 1; min-width: 0; height: 46px;
+    padding: 0; border: 0; border-radius: 6px; overflow: hidden; cursor: default;
+    box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.06);
+    transition: transform .12s cubic-bezier(.3,.7,.4,1), box-shadow .12s;
+  }
+  .twk-chip:hover { transform: translateY(-1px); box-shadow: 0 0 0 .5px rgba(0,0,0,.18), 0 4px 10px rgba(0,0,0,.12); }
+  .twk-chip[data-on="1"] { box-shadow: 0 0 0 1.5px rgba(0,0,0,.85), 0 2px 6px rgba(0,0,0,.15); }
+  .twk-chip > span {
+    position: absolute; top: 0; bottom: 0; right: 0; width: 34%;
+    display: flex; flex-direction: column; box-shadow: -1px 0 0 rgba(0,0,0,.1);
+  }
+  .twk-chip > span > i { flex: 1; box-shadow: 0 -1px 0 rgba(0,0,0,.1); }
+  .twk-chip > span > i:first-child { box-shadow: none; }
+</style>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+// ─── 데이터 ───────────────────────────────────────────────────
+const MEALS = [
+  {
+    name: '두부조림 정식',
+    sub: '담백하고 부드러운 한 끼',
+    emoji: '🥘',
+    swatch: ['#F4D7A8', '#E9B074', '#C97A3A'],
+    benefits: ['단백질 풍부', '소화 잘돼요', '혈관 건강'],
+    why: '두부는 부드러워 씹기 편하고,\n식물성 단백질이 많아\n근력 유지에 도움이 돼요.',
+    items: [
+      { n: '두부조림', d: '간을 약하게' },
+      { n: '잡곡밥', d: '반 공기' },
+      { n: '시금치 나물', d: '한 줌' },
+      { n: '미역국', d: '따뜻하게' },
+    ],
+    tip: '국과 반찬은 짜지 않게 드세요.',
+  },
+  {
+    name: '고등어 구이 한 상',
+    sub: '오메가3가 가득한 든든한 밥상',
+    emoji: '🐟',
+    swatch: ['#EAD6B3', '#D9A06B', '#8D5A3A'],
+    benefits: ['뇌 건강', '혈관에 좋아요', '오메가3'],
+    why: '등푸른 생선의 좋은 기름이\n혈관을 부드럽게 하고\n기억력에 도움을 줘요.',
+    items: [
+      { n: '고등어 구이', d: '한 토막' },
+      { n: '현미밥', d: '반 공기' },
+      { n: '무생채', d: '한 젓가락' },
+      { n: '된장국', d: '싱겁게' },
+    ],
+    tip: '생선은 살을 발라 천천히 드세요.',
+  },
+  {
+    name: '닭가슴살 채소 무침',
+    sub: '근력에 힘이 되는 한 끼',
+    emoji: '🥗',
+    swatch: ['#E8DFB6', '#B8C97A', '#6F8A3F'],
+    benefits: ['고단백', '저지방', '근력 유지'],
+    why: '나이가 들수록 근육이 줄어요.\n부드럽게 익힌 닭가슴살로\n근력을 지켜요.',
+    items: [
+      { n: '닭가슴살 무침', d: '한 접시' },
+      { n: '잡곡밥', d: '반 공기' },
+      { n: '오이 무침', d: '한 젓가락' },
+      { n: '맑은 콩나물국', d: '따뜻하게' },
+    ],
+    tip: '채소와 함께 천천히 씹어 드세요.',
+  },
+  {
+    name: '호박죽 한 그릇',
+    sub: '속이 편안한 따뜻한 한 끼',
+    emoji: '🍲',
+    swatch: ['#F5DDA6', '#E8A951', '#B36A22'],
+    benefits: ['소화 편함', '눈 건강', '비타민A'],
+    why: '소화가 잘 되어 속이 편하고,\n달큰한 단호박이\n눈 건강에 좋아요.',
+    items: [
+      { n: '단호박죽', d: '한 그릇' },
+      { n: '백김치', d: '약간' },
+      { n: '두부 부침', d: '두 조각' },
+      { n: '따뜻한 보리차', d: '한 잔' },
+    ],
+    tip: '뜨겁지 않게 식혀 드세요.',
+  },
+  {
+    name: '미역국과 잡곡밥',
+    sub: '뼈와 핏기에 좋은 든든한 한 끼',
+    emoji: '🥣',
+    swatch: ['#E8DDC2', '#9FB59C', '#3E6B58'],
+    benefits: ['칼슘 풍부', '식이섬유', '갑상선 건강'],
+    why: '미역은 칼슘과 요오드가 많아\n뼈와 갑상선을\n튼튼하게 지켜줘요.',
+    items: [
+      { n: '소고기 미역국', d: '싱겁게' },
+      { n: '잡곡밥', d: '반 공기' },
+      { n: '계란찜', d: '부드럽게' },
+      { n: '나물 무침', d: '한 젓가락' },
+    ],
+    tip: '국물은 조금만, 건더기를 많이 드세요.',
+  },
+];
+
+// ─── 디자인 토큰 ──────────────────────────────────────────────
+const palettes = {
+  beige: {
+    bg: '#FBF3E4', bgDeep: '#F5E7CB',
+    card: '#FFFFFF', cardSoft: '#FFF8EA',
+    accent: '#E48A45', accentSoft: '#F6C190', accentDark: '#C56A28',
+    ink: '#3D2B1F', inkSoft: '#6B5544', line: '#EBD9B8',
+  },
+  cream: {
+    bg: '#FFF5E8', bgDeep: '#FFE7CB',
+    card: '#FFFFFF', cardSoft: '#FFF1DC',
+    accent: '#E07B3C', accentSoft: '#F4B57E', accentDark: '#B05818',
+    ink: '#3A2516', inkSoft: '#7A5A42', line: '#F2D8B4',
+  },
+  rose: {
+    bg: '#FBEDE2', bgDeep: '#F6D9C2',
+    card: '#FFFFFF', cardSoft: '#FFF1E7',
+    accent: '#D9744D', accentSoft: '#EFAE8C', accentDark: '#A8512F',
+    ink: '#3B231A', inkSoft: '#73503F', line: '#EBCDB8',
+  },
+};
+
+function sizeScale(s) {
+  if (s === 'xlarge') return { base: 32, body: 30, title: 60, h2: 44, cta: 52, mini: 24, hero: 88 };
+  return { base: 28, body: 26, title: 52, h2: 38, cta: 44, mini: 22, hero: 76 };
+}
+
+// ─── 공통 컴포넌트 ────────────────────────────────────────────
+
+function MealIllustration({ meal, sz, palette }) {
+  const [c1, c2, c3] = meal.swatch;
+  return (
+    <div style={{
+      width: '100%', aspectRatio: '4 / 3', borderRadius: 36,
+      background: `linear-gradient(160deg, ${c1} 0%, ${c2} 100%)`,
+      position: 'relative', overflow: 'hidden',
+      boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.04)',
+    }}>
+      <div style={{
+        position: 'absolute', right: '-15%', top: '-20%',
+        width: '80%', aspectRatio: '1', borderRadius: '50%',
+        background: c3, opacity: 0.18,
+      }} />
+      <div style={{
+        position: 'absolute', left: '-10%', bottom: '-25%',
+        width: '70%', aspectRatio: '1', borderRadius: '50%',
+        background: '#ffffff', opacity: 0.25,
+      }} />
+      <div style={{
+        position: 'absolute', left: '50%', top: '52%', transform: 'translate(-50%, -50%)',
+        width: '72%', aspectRatio: '1', borderRadius: '50%',
+        background: '#fff', boxShadow: '0 18px 40px rgba(0,0,0,0.12)',
+        display: 'grid', placeItems: 'center',
+      }}>
+        <div style={{
+          width: '78%', aspectRatio: '1', borderRadius: '50%',
+          background: `radial-gradient(circle at 35% 30%, ${c1} 0%, ${c2} 60%, ${c3} 100%)`,
+          fontSize: sz.hero, lineHeight: 1, display: 'grid', placeItems: 'center',
+        }}>
+          <span>{meal.emoji}</span>
+        </div>
+      </div>
+      <div style={{
+        position: 'absolute', top: 18, left: 18,
+        background: 'rgba(255,255,255,0.85)', color: palette.ink,
+        padding: '8px 16px', borderRadius: 999,
+        fontSize: sz.mini, fontWeight: 700, letterSpacing: '-0.01em',
+      }}>오늘의 한 끼</div>
+    </div>
+  );
+}
+
+// ─── 메인(홈) 화면 ────────────────────────────────────────────
+
+function HomeScreen({ palette, sz, onRecommend, lastMeal }) {
+  const today = new Date();
+  const w = ['일', '월', '화', '수', '목', '금', '토'][today.getDay()];
+  const dateStr = `${today.getMonth() + 1}월 ${today.getDate()}일 ${w}요일`;
+  const hour = today.getHours();
+  const greet = hour < 11 ? '좋은 아침이에요' : hour < 17 ? '안녕하세요' : '오늘도 좋은 하루';
+
+  return (
+    <div style={{
+      flex: 1, display: 'flex', flexDirection: 'column',
+      background: palette.bg, padding: '24px 28px 36px',
+      fontFamily: '"Noto Sans KR", system-ui, sans-serif', color: palette.ink,
+    }}>
+      <div style={{ marginTop: 8 }}>
+        <div style={{ fontSize: sz.mini, color: palette.inkSoft, fontWeight: 500 }}>{dateStr}</div>
+        <div style={{ fontSize: sz.h2, fontWeight: 700, marginTop: 8, letterSpacing: '-0.02em' }}>
+          {greet}
+        </div>
+      </div>
+
+      <div style={{
+        marginTop: 28, padding: '32px 24px 28px',
+        borderRadius: 36, background: palette.card,
+        border: `2px solid ${palette.line}`,
+        boxShadow: '0 12px 30px rgba(196, 122, 56, 0.10)',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
+      }}>
+        <div style={{ fontSize: sz.body, color: palette.inkSoft, fontWeight: 600, lineHeight: 1.4 }}>
+          오늘은 무엇을 드실까요?
+        </div>
+        <div style={{
+          fontSize: sz.title, fontWeight: 800, marginTop: 24,
+          color: palette.ink, lineHeight: 1.15, letterSpacing: '-0.03em',
+        }}>
+          오늘의<br />건강 식단
+        </div>
+
+        <div style={{
+          marginTop: 22, width: 180, height: 180, borderRadius: '50%',
+          background: `radial-gradient(circle at 35% 30%, ${palette.accentSoft} 0%, ${palette.accent} 80%)`,
+          display: 'grid', placeItems: 'center',
+          boxShadow: `inset 0 -10px 30px rgba(0,0,0,0.08), 0 14px 30px rgba(228,138,69,0.30)`,
+          fontSize: 84,
+        }}>🍚</div>
+
+        <button
+          onClick={onRecommend}
+          style={{
+            marginTop: 30, width: '100%', minHeight: 92,
+            background: palette.accent, color: '#fff',
+            border: 'none', borderRadius: 26,
+            fontSize: sz.cta - 6, fontWeight: 800, letterSpacing: '-0.02em',
+            fontFamily: 'inherit', cursor: 'pointer',
+            boxShadow: `0 9px 0 ${palette.accentDark}, 0 16px 24px rgba(228,138,69,0.32)`,
+            padding: '16px 20px',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12,
+            whiteSpace: 'nowrap', transition: 'transform 0.1s, box-shadow 0.1s',
+          }}
+          onMouseDown={e => { e.currentTarget.style.transform='translateY(4px)'; e.currentTarget.style.boxShadow=`0 5px 0 ${palette.accentDark}, 0 8px 16px rgba(228,138,69,0.25)`; }}
+          onMouseUp={e => { e.currentTarget.style.transform=''; e.currentTarget.style.boxShadow=`0 9px 0 ${palette.accentDark}, 0 16px 24px rgba(228,138,69,0.32)`; }}
+          onMouseLeave={e => { e.currentTarget.style.transform=''; e.currentTarget.style.boxShadow=`0 9px 0 ${palette.accentDark}, 0 16px 24px rgba(228,138,69,0.32)`; }}
+        >
+          <span style={{ fontSize: sz.cta - 6, lineHeight: 1 }}>👉</span>
+          <span>추천 받기</span>
+        </button>
+        <div style={{ marginTop: 16, fontSize: sz.mini, color: palette.inkSoft }}>
+          버튼을 한 번만 눌러주세요
+        </div>
+      </div>
+
+      {lastMeal && (
+        <div style={{
+          marginTop: 24, padding: '20px 22px',
+          borderRadius: 24, background: palette.cardSoft,
+          border: `2px dashed ${palette.line}`,
+          display: 'flex', alignItems: 'center', gap: 16,
+        }}>
+          <div style={{
+            width: 64, height: 64, borderRadius: '50%',
+            background: `linear-gradient(160deg, ${lastMeal.swatch[0]}, ${lastMeal.swatch[1]})`,
+            display: 'grid', placeItems: 'center', fontSize: 36, flexShrink: 0,
+          }}>{lastMeal.emoji}</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: sz.mini, color: palette.inkSoft, fontWeight: 600 }}>지난 추천</div>
+            <div style={{ fontSize: sz.body, fontWeight: 700, color: palette.ink, marginTop: 2 }}>
+              {lastMeal.name}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div style={{ flex: 1 }} />
+
+      <div style={{
+        marginTop: 20, textAlign: 'center',
+        fontSize: sz.mini, color: palette.inkSoft, lineHeight: 1.5,
+      }}>
+        매일 한 끼, 건강하게 챙겨드려요
+      </div>
+    </div>
+  );
+}
+
+// ─── 추천 중 로딩 ─────────────────────────────────────────────
+
+function LoadingScreen({ palette, sz }) {
+  return (
+    <div style={{
+      flex: 1, display: 'flex', flexDirection: 'column',
+      alignItems: 'center', justifyContent: 'center',
+      background: palette.bg, padding: 32,
+      fontFamily: '"Noto Sans KR", system-ui, sans-serif', color: palette.ink,
+    }}>
+      <div style={{
+        width: 200, height: 200, borderRadius: '50%',
+        background: `conic-gradient(${palette.accent} 0deg, ${palette.accentSoft} 180deg, ${palette.bg} 360deg)`,
+        display: 'grid', placeItems: 'center',
+        animation: 'spin 1.4s linear infinite',
+      }}>
+        <div style={{
+          width: 168, height: 168, borderRadius: '50%',
+          background: palette.bg, display: 'grid', placeItems: 'center', fontSize: 84,
+        }}>🍚</div>
+      </div>
+      <div style={{
+        marginTop: 36, fontSize: sz.h2, fontWeight: 800, letterSpacing: '-0.02em',
+        textAlign: 'center', lineHeight: 1.3,
+      }}>
+        오늘의 식단을<br />찾고 있어요
+      </div>
+      <div style={{ marginTop: 14, fontSize: sz.body, color: palette.inkSoft }}>
+        잠시만 기다려 주세요
+      </div>
+    </div>
+  );
+}
+
+// ─── 추천 결과 화면 ───────────────────────────────────────────
+
+function ResultScreen({ meal, palette, sz, onAgain, onHome, layout }) {
+  return (
+    <div style={{
+      flex: 1, overflowY: 'auto',
+      background: palette.bg,
+      fontFamily: '"Noto Sans KR", system-ui, sans-serif', color: palette.ink,
+    }}>
+      <div style={{ padding: '12px 24px 36px' }}>
+        {/* 헤더 */}
+        <div style={{ textAlign: 'center', marginTop: 4 }}>
+          <div style={{
+            display: 'inline-block', padding: '8px 22px', borderRadius: 999,
+            background: palette.accentSoft, color: palette.accentDark,
+            fontSize: sz.mini, fontWeight: 700, letterSpacing: '-0.01em',
+          }}>오늘의 추천이에요</div>
+          <div style={{
+            fontSize: sz.title, fontWeight: 800, marginTop: 14,
+            letterSpacing: '-0.03em', lineHeight: 1.15,
+          }}>{meal.name}</div>
+          <div style={{
+            fontSize: sz.body, color: palette.inkSoft, marginTop: 8, fontWeight: 500,
+          }}>{meal.sub}</div>
+        </div>
+
+        {/* 일러스트 */}
+        <div style={{ marginTop: 20 }}>
+          <MealIllustration meal={meal} sz={sz} palette={palette} />
+        </div>
+
+        {/* 효능 칩 */}
+        <div style={{
+          marginTop: 22, display: 'flex', flexWrap: 'wrap', gap: 10,
+          justifyContent: 'center',
+        }}>
+          {meal.benefits.map((b) => (
+            <div key={b} style={{
+              padding: '12px 20px', borderRadius: 999,
+              background: palette.card, border: `2px solid ${palette.line}`,
+              fontSize: sz.mini, fontWeight: 700, color: palette.ink,
+              display: 'flex', alignItems: 'center', gap: 8,
+            }}>
+              <span style={{
+                width: 12, height: 12, borderRadius: '50%',
+                background: palette.accent, display: 'inline-block',
+              }} />
+              {b}
+            </div>
+          ))}
+        </div>
+
+        {/* 상차림 */}
+        <div style={{
+          marginTop: 26, background: palette.card, borderRadius: 28,
+          border: `2px solid ${palette.line}`, padding: '22px 22px 12px',
+        }}>
+          <div style={{
+            fontSize: sz.h2, fontWeight: 800, letterSpacing: '-0.02em',
+            display: 'flex', alignItems: 'center', gap: 12,
+          }}>
+            <span style={{
+              width: 12, height: 36, borderRadius: 6,
+              background: palette.accent, display: 'inline-block', flexShrink: 0,
+            }} />
+            상차림
+          </div>
+          <div style={{ marginTop: 14 }}>
+            {meal.items.map((it, i) => (
+              <div key={it.n} style={{
+                display: 'flex', alignItems: 'center', gap: 16,
+                padding: '16px 4px',
+                borderTop: i === 0 ? 'none' : `1.5px dashed ${palette.line}`,
+              }}>
+                <div style={{
+                  width: 56, height: 56, borderRadius: 16,
+                  background: palette.cardSoft, border: `2px solid ${palette.line}`,
+                  display: 'grid', placeItems: 'center',
+                  fontSize: sz.body, fontWeight: 800, color: palette.accentDark,
+                  flexShrink: 0,
+                }}>{i + 1}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: sz.body, fontWeight: 700, color: palette.ink }}>{it.n}</div>
+                  <div style={{ fontSize: sz.mini, color: palette.inkSoft, marginTop: 2 }}>{it.d}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 왜 좋은가요 */}
+        {layout !== 'compact' && (
+          <div style={{
+            marginTop: 22, padding: '22px 24px',
+            borderRadius: 28, background: palette.cardSoft,
+            border: `2px solid ${palette.line}`,
+          }}>
+            <div style={{
+              fontSize: sz.h2, fontWeight: 800, letterSpacing: '-0.02em',
+              display: 'flex', alignItems: 'center', gap: 12,
+            }}>
+              <span style={{ fontSize: sz.h2 }}>💡</span>
+              왜 좋은가요
+            </div>
+            <div style={{
+              marginTop: 12, fontSize: sz.body, color: palette.ink,
+              lineHeight: 1.55, whiteSpace: 'pre-line', fontWeight: 500,
+            }}>{meal.why}</div>
+            <div style={{
+              marginTop: 16, padding: '14px 18px', borderRadius: 18,
+              background: palette.card, border: `2px dashed ${palette.line}`,
+              fontSize: sz.mini, color: palette.accentDark, fontWeight: 700,
+            }}>
+              ☝︎ {meal.tip}
+            </div>
+          </div>
+        )}
+
+        {/* 액션 버튼 */}
+        <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <button
+            onClick={onAgain}
+            style={{
+              width: '100%', minHeight: 104,
+              background: palette.accent, color: '#fff', border: 'none',
+              borderRadius: 26, fontSize: sz.cta, fontWeight: 800,
+              fontFamily: 'inherit', letterSpacing: '-0.02em', cursor: 'pointer',
+              boxShadow: `0 8px 0 ${palette.accentDark}, 0 14px 24px rgba(228,138,69,0.28)`,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12,
+              whiteSpace: 'nowrap', transition: 'transform 0.1s, box-shadow 0.1s',
+            }}
+            onMouseDown={e => { e.currentTarget.style.transform='translateY(4px)'; e.currentTarget.style.boxShadow=`0 4px 0 ${palette.accentDark}, 0 8px 14px rgba(228,138,69,0.22)`; }}
+            onMouseUp={e => { e.currentTarget.style.transform=''; e.currentTarget.style.boxShadow=`0 8px 0 ${palette.accentDark}, 0 14px 24px rgba(228,138,69,0.28)`; }}
+            onMouseLeave={e => { e.currentTarget.style.transform=''; e.currentTarget.style.boxShadow=`0 8px 0 ${palette.accentDark}, 0 14px 24px rgba(228,138,69,0.28)`; }}
+          >
+            <span style={{ fontSize: sz.cta, lineHeight: 1 }}>🔄</span>
+            다른 추천 받기
+          </button>
+          <button
+            onClick={onHome}
+            style={{
+              width: '100%', minHeight: 92,
+              background: palette.card, color: palette.ink,
+              border: `3px solid ${palette.line}`,
+              borderRadius: 26, fontSize: sz.cta - 4, fontWeight: 700,
+              fontFamily: 'inherit', letterSpacing: '-0.02em', cursor: 'pointer',
+            }}
+          >
+            처음 화면으로
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Tweaks helpers ───────────────────────────────────────────
+
+function useTweaks(defaults) {
+  const [values, setValues] = React.useState(defaults);
+  const setTweak = React.useCallback((key, val) => {
+    setValues(prev => ({ ...prev, [key]: val }));
+  }, []);
+  return [values, setTweak];
+}
+
+function TweaksPanel({ children }) {
+  const [open, setOpen] = React.useState(false);
+  const dragRef = React.useRef(null);
+  const offsetRef = React.useRef({ x: 16, y: 16 });
+  const PAD = 16;
+
+  const clamp = React.useCallback(() => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    offsetRef.current = {
+      x: Math.min(Math.max(PAD, window.innerWidth - w - PAD), Math.max(PAD, offsetRef.current.x)),
+      y: Math.min(Math.max(PAD, window.innerHeight - h - PAD), Math.max(PAD, offsetRef.current.y)),
+    };
+    panel.style.right = offsetRef.current.x + 'px';
+    panel.style.bottom = offsetRef.current.y + 'px';
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    clamp();
+    window.addEventListener('resize', clamp);
+    return () => window.removeEventListener('resize', clamp);
+  }, [open, clamp]);
+
+  const onDragStart = (e) => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const r = panel.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY;
+    const sr = window.innerWidth - r.right, sb = window.innerHeight - r.bottom;
+    const move = (ev) => {
+      offsetRef.current = { x: sr - (ev.clientX - sx), y: sb - (ev.clientY - sy) };
+      clamp();
+    };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        style={{
+          position: 'fixed', right: 16, bottom: 16, zIndex: 2147483646,
+          height: 36, padding: '0 14px', border: 'none', borderRadius: 10,
+          background: 'rgba(250,249,247,.82)', color: '#29261b',
+          backdropFilter: 'blur(12px)', boxShadow: '0 2px 12px rgba(0,0,0,.15)',
+          font: '600 11.5px ui-sans-serif, system-ui, sans-serif', cursor: 'default',
+        }}
+      >⚙ Tweaks</button>
+    );
+  }
+
+  return (
+    <div ref={dragRef} className="twk-panel"
+         style={{ right: offsetRef.current.x, bottom: offsetRef.current.y }}>
+      <div className="twk-hd" onMouseDown={onDragStart}>
+        <b>Tweaks</b>
+        <button className="twk-x" onMouseDown={e => e.stopPropagation()} onClick={() => setOpen(false)}>✕</button>
+      </div>
+      <div className="twk-body">{children}</div>
+    </div>
+  );
+}
+
+function TweakSection({ label }) {
+  return <div className="twk-sect">{label}</div>;
+}
+
+function TweakRadio({ label, value, options, onChange }) {
+  const opts = options.map(o => typeof o === 'object' ? o : { value: o, label: o });
+  const idx = Math.max(0, opts.findIndex(o => o.value === value));
+  const n = opts.length;
+  return (
+    <div className="twk-row">
+      <div className="twk-lbl"><span>{label}</span></div>
+      <div className="twk-seg" role="radiogroup">
+        <div className="twk-seg-thumb"
+             style={{ left: `calc(2px + ${idx} * (100% - 4px) / ${n})`, width: `calc((100% - 4px) / ${n})` }} />
+        {opts.map(o => (
+          <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
+                  onClick={() => onChange(o.value)}>{o.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TweakToggle({ label, value, onChange }) {
+  return (
+    <div className="twk-row twk-row-h">
+      <div className="twk-lbl"><span>{label}</span></div>
+      <button type="button" className="twk-toggle" data-on={value ? '1' : '0'}
+              role="switch" aria-checked={!!value}
+              onClick={() => onChange(!value)}><i /></button>
+    </div>
+  );
+}
+
+function TweakColor({ label, value, options, onChange }) {
+  const key = o => JSON.stringify(o).toLowerCase();
+  const cur = key(value);
+  return (
+    <div className="twk-row">
+      <div className="twk-lbl"><span>{label}</span></div>
+      <div className="twk-chips" role="radiogroup">
+        {options.map((o, i) => {
+          const colors = Array.isArray(o) ? o : [o];
+          const [hero, ...rest] = colors;
+          const on = key(o) === cur;
+          return (
+            <button key={i} type="button" className="twk-chip" role="radio"
+                    data-on={on ? '1' : '0'} style={{ background: hero }}
+                    onClick={() => onChange(o)}>
+              {rest.length > 0 && (
+                <span>{rest.slice(0, 4).map((c, j) => <i key={j} style={{ background: c }} />)}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TweakButton({ label, onClick }) {
+  return <button type="button" className="twk-btn" onClick={onClick}>{label}</button>;
+}
+
+// ─── 앱 ──────────────────────────────────────────────────────
+
+const TWEAK_DEFAULTS = {
+  paletteKey: 'beige',
+  sizeKey: 'large',
+  showLast: true,
+  resultLayout: 'full',
+  startScreen: 'home',
+};
+
+function App() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const palette = palettes[t.paletteKey] || palettes.beige;
+  const sz = sizeScale(t.sizeKey);
+
+  const [screen, setScreen] = React.useState(t.startScreen === 'result' ? 'result' : 'home');
+  const [mealIdx, setMealIdx] = React.useState(0);
+  const [lastMeal, setLastMeal] = React.useState(null);
+
+  React.useEffect(() => {
+    if (t.startScreen === 'result') setScreen('result');
+    else if (t.startScreen === 'loading') setScreen('loading');
+    else setScreen('home');
+  }, [t.startScreen]);
+
+  const pickRecommend = () => {
+    setScreen('loading');
+    setTimeout(() => {
+      let next = mealIdx;
+      if (MEALS.length > 1) {
+        while (next === mealIdx) next = Math.floor(Math.random() * MEALS.length);
+      }
+      setMealIdx(next);
+      setLastMeal(MEALS[mealIdx]);
+      setScreen('result');
+    }, 1400);
+  };
+
+  const goHome = () => {
+    setLastMeal(MEALS[mealIdx]);
+    setScreen('home');
+  };
+
+  const currentMeal = MEALS[mealIdx];
+
+  let inner;
+  if (screen === 'home') {
+    inner = (
+      <div className="scene-fade" key="home"
+           style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <HomeScreen palette={palette} sz={sz}
+                    lastMeal={t.showLast ? lastMeal : null}
+                    onRecommend={pickRecommend} />
+      </div>
+    );
+  } else if (screen === 'loading') {
+    inner = (
+      <div className="scene-fade" key="loading"
+           style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <LoadingScreen palette={palette} sz={sz} />
+      </div>
+    );
+  } else {
+    inner = (
+      <div className="scene-fade" key="result"
+           style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <ResultScreen meal={currentMeal} palette={palette} sz={sz}
+                      layout={t.resultLayout}
+                      onAgain={pickRecommend} onHome={goHome} />
+      </div>
+    );
+  }
+
+  return (
+    <React.Fragment>
+      {/* Android phone frame */}
+      <div style={{
+        width: 412, height: 892, borderRadius: 36, overflow: 'hidden',
+        background: palette.bg,
+        border: '10px solid #c9b89a',
+        boxShadow: '0 40px 80px rgba(120, 80, 40, 0.25), 0 8px 0 rgba(0,0,0,0.04) inset',
+        display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
+        position: 'relative',
+      }}>
+        {/* 상태바 */}
+        <div style={{
+          height: 40, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '0 22px', color: palette.ink,
+          fontFamily: '"Noto Sans KR", system-ui', fontSize: 14, fontWeight: 600,
+          background: palette.bg, flexShrink: 0,
+        }}>
+          <span>9:30</span>
+          <div style={{
+            position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)',
+            width: 18, height: 18, borderRadius: '50%', background: '#2e2e2e',
+          }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>📶</span>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>🔋</span>
+          </div>
+        </div>
+
+        {inner}
+
+        {/* 제스처 바 */}
+        <div style={{
+          height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          flexShrink: 0, background: palette.bg,
+        }}>
+          <div style={{ width: 108, height: 5, borderRadius: 3, background: palette.ink, opacity: 0.35 }} />
+        </div>
+      </div>
+
+      {/* Tweaks 패널 */}
+      <TweaksPanel>
+        <TweakSection label="화면" />
+        <TweakRadio label="시작 화면" value={t.startScreen}
+                    options={[{ label: '메인', value: 'home' }, { label: '결과', value: 'result' }]}
+                    onChange={(v) => setTweak('startScreen', v)} />
+
+        <TweakSection label="분위기" />
+        <TweakColor label="색감"
+                    value={palettes[t.paletteKey].accent}
+                    options={[
+                      [palettes.beige.accent, palettes.beige.bg, palettes.beige.accentSoft],
+                      [palettes.cream.accent, palettes.cream.bg, palettes.cream.accentSoft],
+                      [palettes.rose.accent,  palettes.rose.bg,  palettes.rose.accentSoft],
+                    ]}
+                    onChange={(v) => {
+                      const key = v[0] === palettes.beige.accent ? 'beige'
+                                : v[0] === palettes.cream.accent ? 'cream' : 'rose';
+                      setTweak('paletteKey', key);
+                    }} />
+
+        <TweakSection label="글씨 크기" />
+        <TweakRadio label="크기" value={t.sizeKey}
+                    options={[{ label: '크게', value: 'large' }, { label: '아주 크게', value: 'xlarge' }]}
+                    onChange={(v) => setTweak('sizeKey', v)} />
+
+        <TweakSection label="결과 화면" />
+        <TweakRadio label="설명" value={t.resultLayout}
+                    options={[{ label: '간단', value: 'compact' }, { label: '자세히', value: 'full' }]}
+                    onChange={(v) => setTweak('resultLayout', v)} />
+        <TweakToggle label="지난 추천 표시 (메인)" value={t.showLast}
+                     onChange={(v) => setTweak('showLast', v)} />
+
+        <TweakSection label="메뉴 둘러보기" />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          {MEALS.map((m, i) => (
+            <TweakButton key={m.name} label={m.emoji + ' ' + m.name.slice(0, 5)}
+                         onClick={() => { setMealIdx(i); setScreen('result'); }} />
+          ))}
+        </div>
+      </TweaksPanel>
+    </React.Fragment>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
